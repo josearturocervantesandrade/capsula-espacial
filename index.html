@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>El Guardián del Tesoro</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --neon-green: #00ff88;
+      --neon-cyan: #00e5ff;
+      --neon-pink: #ff00aa;
+      --neon-yellow: #ffee00;
+      --dark-bg: #050a0e;
+      --panel-bg: rgba(0, 255, 136, 0.04);
+      --glow-green: 0 0 8px #00ff88, 0 0 20px #00ff8866, 0 0 40px #00ff8833;
+      --glow-cyan: 0 0 8px #00e5ff, 0 0 20px #00e5ff66;
+      --glow-pink: 0 0 8px #ff00aa, 0 0 20px #ff00aa66;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--dark-bg);
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--neon-green);
+      min-height: 100vh;
+      overflow: hidden;
+      cursor: none;
+      position: relative;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,255,136,0.015) 2px,
+        rgba(0,255,136,0.015) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+      animation: scanlines 8s linear infinite;
+    }
+
+    /* Grid background */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,255,136,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,136,0.04) 1px, transparent 1px);
+      background-size: 50px 50px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    @keyframes scanlines {
+      0% { background-position: 0 0; }
+      100% { background-position: 0 100px; }
+    }
+
+    /* HUD corners */
+    .hud-corner {
+      position: fixed;
+      width: 60px; height: 60px;
+      border-color: var(--neon-green);
+      border-style: solid;
+      opacity: 0.5;
+      z-index: 100;
+    }
+    .hud-corner.tl { top: 20px; left: 20px; border-width: 2px 0 0 2px; }
+    .hud-corner.tr { top: 20px; right: 20px; border-width: 2px 2px 0 0; }
+    .hud-corner.bl { bottom: 20px; left: 20px; border-width: 0 0 2px 2px; }
+    .hud-corner.br { bottom: 20px; right: 20px; border-width: 0 2px 2px 0; }
+
+    /* Status bar */
+    .status-bar {
+      position: fixed;
+      top: 30px; left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      letter-spacing: 4px;
+      color: var(--neon-cyan);
+      text-shadow: var(--glow-cyan);
+      z-index: 100;
+      animation: blink-bar 3s ease-in-out infinite;
+    }
+    @keyframes blink-bar {
+      0%,100% { opacity:1; } 50% { opacity:0.5; }
+    }
+
+    .status-bottom {
+      position: fixed;
+      bottom: 30px; left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: var(--neon-green);
+      opacity: 0.4;
+      z-index: 100;
+    }
+
+    /* Chest container */
+    #chest-container {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .chest-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 12px;
+      letter-spacing: 5px;
+      color: var(--neon-yellow);
+      text-shadow: 0 0 10px #ffee00aa;
+      animation: pulse-label 2s ease-in-out infinite;
+    }
+    @keyframes pulse-label {
+      0%,100% { opacity:1; transform: scale(1); }
+      50% { opacity:0.6; transform: scale(0.97); }
+    }
+
+    #cofre {
+      width: 120px; height: 120px;
+      object-fit: contain;
+      cursor: pointer;
+      filter: drop-shadow(0 0 12px var(--neon-cyan)) drop-shadow(0 0 25px #00e5ff44);
+      transition: filter 0.2s, transform 0.2s;
+      animation: float 3s ease-in-out infinite;
+      image-rendering: pixelated;
+    }
+    #cofre:hover {
+      filter: drop-shadow(0 0 20px var(--neon-yellow)) drop-shadow(0 0 40px #ffee0088);
+      transform: scale(1.08);
+    }
+    @keyframes float {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+
+    /* Orbit ring */
+    .orbit-ring {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 200px; height: 200px;
+      margin: -100px 0 0 -100px;
+      border: 1px dashed rgba(0,229,255,0.2);
+      border-radius: 50%;
+      animation: spin-slow 12s linear infinite;
+      pointer-events: none;
+      z-index: 9;
+    }
+    .orbit-ring::after {
+      content: '';
+      position: absolute;
+      top: -3px; left: 50%;
+      width: 6px; height: 6px;
+      background: var(--neon-cyan);
+      border-radius: 50%;
+      box-shadow: var(--glow-cyan);
+      margin-left: -3px;
+    }
+    @keyframes spin-slow { to { transform: rotate(360deg); } }
+
+    /* Guardian */
+    #guardian {
+      position: fixed;
+      width: 72px; height: 72px;
+      object-fit: contain;
+      pointer-events: none;
+      z-index: 500;
+      filter: drop-shadow(0 0 10px var(--neon-green)) drop-shadow(0 0 22px #00ff8866);
+      transition: left 0.08s ease-out, top 0.08s ease-out;
+      transform: translate(-50%, -50%);
+      image-rendering: pixelated;
+    }
+
+    /* Custom cursor dot */
+    #cursor-dot {
+      position: fixed;
+      width: 6px; height: 6px;
+      background: var(--neon-pink);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9998;
+      transform: translate(-50%, -50%);
+      box-shadow: var(--glow-pink);
+      transition: left 0.02s, top 0.02s;
+    }
+
+    /* ── MODAL ── */
+    #modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      animation: fadein 0.3s ease;
+    }
+    #modal-overlay.active { display: flex; }
+    @keyframes fadein { from { opacity:0; } to { opacity:1; } }
+
+    #modal {
+      position: relative;
+      background: #060d10;
+      border: 1px solid var(--neon-green);
+      box-shadow: 0 0 30px #00ff8833, 0 0 60px #00ff8811, inset 0 0 30px rgba(0,255,136,0.03);
+      padding: 40px 44px 36px;
+      min-width: 380px; max-width: 90vw;
+      text-align: center;
+      animation: modal-in 0.4s cubic-bezier(0.22,1,0.36,1);
+    }
+    @keyframes modal-in {
+      from { transform: scale(0.8) translateY(30px); opacity:0; }
+      to   { transform: scale(1) translateY(0); opacity:1; }
+    }
+
+    /* corner accents on modal */
+    #modal::before, #modal::after {
+      content: '';
+      position: absolute;
+      width: 16px; height: 16px;
+      border-color: var(--neon-cyan);
+      border-style: solid;
+    }
+    #modal::before { top: 8px; left: 8px; border-width: 2px 0 0 2px; }
+    #modal::after  { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; }
+
+    .modal-status {
+      font-size: 10px;
+      letter-spacing: 5px;
+      color: var(--neon-cyan);
+      text-shadow: var(--glow-cyan);
+      margin-bottom: 8px;
+    }
+
+    .modal-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--neon-green);
+      text-shadow: var(--glow-green);
+      margin-bottom: 6px;
+      letter-spacing: 3px;
+    }
+
+    .modal-name {
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      color: var(--neon-yellow);
+      text-shadow: 0 0 10px #ffee00aa;
+      letter-spacing: 6px;
+      margin-bottom: 22px;
+    }
+
+    #tesoro-gif {
+      width: 160px; height: 160px;
+      object-fit: contain;
+      border: 1px solid rgba(0,229,255,0.25);
+      box-shadow: 0 0 20px rgba(0,229,255,0.15);
+      display: block;
+      margin: 0 auto 22px;
+      image-rendering: pixelated;
+    }
+
+    .modal-msg {
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: rgba(0,255,136,0.5);
+      margin-bottom: 24px;
+      line-height: 1.8;
+    }
+
+    #btn-cerrar {
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      letter-spacing: 4px;
+      background: transparent;
+      border: 1px solid var(--neon-green);
+      color: var(--neon-green);
+      padding: 10px 28px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+    }
+    #btn-cerrar:hover {
+      background: var(--neon-green);
+      color: #000;
+      box-shadow: var(--glow-green);
+    }
+
+    /* particles */
+    .particle {
+      position: fixed;
+      width: 2px; height: 2px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 1;
+      animation: particle-float linear infinite;
+    }
+    @keyframes particle-float {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 0.3; }
+      100% { transform: translateY(-100vh) translateX(var(--dx)); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HUD corners -->
+  <div class="hud-corner tl"></div>
+  <div class="hud-corner tr"></div>
+  <div class="hud-corner bl"></div>
+  <div class="hud-corner br"></div>
+
+  <div class="status-bar">▮ SISTEMA ACTIVO — GUARDIÁN EN PATRULLA ▮</div>
+  <div class="status-bottom">ARCHIVO: index.html &nbsp;|&nbsp; OPERADOR: MAX &nbsp;|&nbsp; SEGURIDAD: MÁXIMA</div>
+
+  <!-- Orbit + Chest -->
+  <div class="orbit-ring"></div>
+  <div id="chest-container">
+    <div class="chest-label">[ HAZ CLIC PARA ABRIR ]</div>
+    <img src="cofre.png" id="cofre" alt="Cofre del tesoro" draggable="false"/>
+  </div>
+
+  <!-- Guardian follows mouse -->
+  <img src="guardian.png" id="guardian" alt="Guardián" draggable="false"/>
+
+  <!-- Cursor dot -->
+  <div id="cursor-dot"></div>
+
+  <!-- Modal -->
+  <div id="modal-overlay">
+    <div id="modal">
+      <div class="modal-status">// ACCESO VERIFICADO //</div>
+      <div class="modal-title">¡ACCESO CONCEDIDO!</div>
+      <div class="modal-name">— MAX —</div>
+      <img src="tesoro.gif" id="tesoro-gif" alt="Tesoro"/>
+      <div class="modal-msg">
+        IDENTIDAD CONFIRMADA<br>
+        BIENVENIDO AL NÚCLEO SECRETO
+      </div>
+      <button id="btn-cerrar">[ CERRAR BÓVEDA ]</button>
+    </div>
+  </div>
+
+  <script>
+    // ── Mouse tracking ──
+    let mouseX = window.innerWidth / 2;
+    let mouseY = window.innerHeight / 2;
+    let guardX = mouseX, guardY = mouseY;
+
+    const guardian   = document.getElementById('guardian');
+    const cursorDot  = document.getElementById('cursor-dot');
+
+    document.addEventListener('mousemove', e => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+      cursorDot.style.left = mouseX + 'px';
+      cursorDot.style.top  = mouseY + 'px';
+    });
+
+    // Smooth guardian follow with slight offset so it doesn't cover cursor
+    function animateGuardian() {
+      const SPEED = 0.12;
+      guardX += (mouseX - guardX) * SPEED;
+      guardY += (mouseY - guardY) * SPEED;
+
+      // Offset so guardian appears slightly behind cursor
+      const offsetX = -30, offsetY = -30;
+      guardian.style.left = (guardX + offsetX) + 'px';
+      guardian.style.top  = (guardY + offsetY) + 'px';
+
+      // Flip sprite based on direction
+      if (mouseX < guardX) {
+        guardian.style.transform = 'translate(-50%,-50%) scaleX(-1)';
+      } else {
+        guardian.style.transform = 'translate(-50%,-50%) scaleX(1)';
+      }
+
+      requestAnimationFrame(animateGuardian);
+    }
+    animateGuardian();
+
+    // ── Modal ──
+    const cofre   = document.getElementById('cofre');
+    const overlay = document.getElementById('modal-overlay');
+    const btnCerrar = document.getElementById('btn-cerrar');
+
+    cofre.addEventListener('click', () => {
+      overlay.classList.add('active');
+      spawnParticles();
+    });
+
+    btnCerrar.addEventListener('click', () => {
+      overlay.classList.remove('active');
+    });
+
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) overlay.classList.remove('active');
+    });
+
+    // ── Ambient particles ──
+    function createParticle() {
+      const p = document.createElement('div');
+      p.classList.add('particle');
+      const colors = ['#00ff88','#00e5ff','#ff00aa','#ffee00'];
+      p.style.background = colors[Math.floor(Math.random() * colors.length)];
+      p.style.left = Math.random() * 100 + 'vw';
+      p.style.bottom = '-4px';
+      const dur = 6 + Math.random() * 8;
+      p.style.animationDuration = dur + 's';
+      p.style.animationDelay = (Math.random() * dur) + 's';
+      p.style.setProperty('--dx', (Math.random() * 60 - 30) + 'px');
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), (dur + parseFloat(p.style.animationDelay)) * 1000);
+    }
+
+    function spawnParticles() {
+      for (let i = 0; i < 30; i++) setTimeout(createParticle, i * 40);
+    }
+
+    // Continuous ambient particles
+    setInterval(createParticle, 600);
+
+    // ── Typing status bar ──
+    const messages = [
+      '▮ SISTEMA ACTIVO — GUARDIÁN EN PATRULLA ▮',
+      '▮ AMENAZA DETECTADA — MONITOREANDO ▮',
+      '▮ BÓVEDA ASEGURADA — ACCESO RESTRINGIDO ▮',
+      '▮ ESCANEANDO PERÍMETRO... ▮',
+    ];
+    let msgIdx = 0;
+    const statusBar = document.querySelector('.status-bar');
+    setInterval(() => {
+      msgIdx = (msgIdx + 1) % messages.length;
+      statusBar.textContent = messages[msgIdx];
+    }, 4000);
+  </script>
+</body>
+</html>
